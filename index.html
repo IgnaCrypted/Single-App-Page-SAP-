@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evolución Antropométrica | Ignacio Guichón</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        /* Required Chart Container Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 40vh;
+            max-height: 400px;
+            min-height: 300px;
+        }
+
+        .radar-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 40vh;
+            max-height: 400px;
+            min-height: 300px;
+        }
+
+        /* Custom Scrollbar for table */
+        .table-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        .table-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+
+        .table-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .table-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+
+<body class="text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- Chosen Palette: Slate (Neutrals), Emerald (Muscle/Positive), Amber/Orange (Fat/Adipose), Indigo (Accents/Brand) -->
+    <!-- Application Structure Plan: 
+         1. Header: Context and patient identification.
+         2. Executive Summary (KPIs): Quick glance at the most critical changes (First vs Last measurement) to immediately show the "recomposition" story.
+         3. Longitudinal Evolution (Main Chart): A time-series visualization allowing users to toggle between absolute (kg) and relative (%) values to understand the dynamic between muscle gain and fat loss over 5 years.
+         4. Somatotype Shift (Radar Chart): Visualizes the structural/qualitative change in the athlete's body type, crucial for rugby.
+         5. Data Table: A rigorous historical log for deep-dive analysis.
+         This structure was chosen to guide the user from high-level impact (KPIs) to trend analysis (Charts), and finally to raw data (Table).
+    -->
+    <!-- Visualization & Content Choices: 
+         - KPI Cards -> Goal: Inform -> Method: Dynamic text with trend indicators -> Justification: Immediate understanding of net results.
+         - Evolution Chart -> Goal: Change/Compare -> Method: Chart.js Line/Area Chart -> Interaction: Toggle Kg/%, Tooltips -> Justification: Best for showing continuous variables over time.
+         - Somatotype Chart -> Goal: Compare -> Method: Chart.js Radar Chart -> Interaction: Hover tooltips -> Justification: Standard and most intuitive way to show 3-axis somatotype data.
+         - Historical Table -> Goal: Organize -> Method: HTML Table -> Justification: Allows exact value lookup.
+         Library used: Chart.js (Canvas).
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- Header -->
+        <header
+            class="mb-10 pb-6 border-b border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Evolución Cineantropométrica</h1>
+                <p class="text-slate-500 mt-1 flex items-center gap-2">
+                    <span class="font-medium text-indigo-600">Ignacio Guichón</span>
+                    <span>&bull;</span>
+                    <span>Análisis Longitudinal 2021 &mdash; 2026</span>
+                </p>
+            </div>
+            <div class="bg-indigo-50 text-indigo-700 px-4 py-2 rounded-lg font-medium text-sm border border-indigo-100">
+                Deporte: Rugby (Backs)
+            </div>
+        </header>
+
+        <!-- Section 1: Executive Summary -->
+        <section class="mb-12" aria-labelledby="kpi-heading">
+            <h2 id="kpi-heading" class="sr-only">Resumen Ejecutivo</h2>
+            <p class="text-sm text-slate-500 mb-4 max-w-3xl">
+                Esta sección presenta los indicadores clave de rendimiento (KPIs) físicos. Compara directamente la
+                primera medición (Agosto 2021) con la más reciente (Marzo 2026), destacando la recomposición corporal
+                neta lograda a lo largo de 5 años de entrenamiento.
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpi-container">
+                <!-- KPIs injected via JS -->
+            </div>
+        </section>
+
+        <!-- Section 2: Longitudinal Evolution -->
+        <section class="mb-12 bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">Dinámica de Composición Corporal</h2>
+                    <p class="text-sm text-slate-500 mt-1 max-w-2xl">
+                        Analiza la tendencia histórica del tejido muscular frente al adiposo. Utiliza el control a la
+                        derecha para alternar entre valores absolutos (Kilogramos) y relativos (Porcentajes). Observa
+                        cómo el aumento de peso total está impulsado principalmente por la hipertrofia muscular.
+                    </p>
+                </div>
+
+                <!-- Interactive Toggle -->
+                <div class="bg-slate-100 p-1 rounded-lg inline-flex shadow-inner shrink-0">
+                    <button id="btn-percent"
+                        class="px-4 py-1.5 text-sm font-medium rounded-md transition-all duration-200 bg-white text-indigo-600 shadow-sm ring-1 ring-slate-900/5">Relativo
+                        (%)</button>
+                    <button id="btn-kg"
+                        class="px-4 py-1.5 text-sm font-medium rounded-md text-slate-500 hover:text-slate-700 transition-all duration-200">Absoluto
+                        (Kg)</button>
+                </div>
+            </div>
+
+            <!-- Mandatory Chart Container -->
+            <div class="chart-container">
+                <canvas id="evolutionChart"></canvas>
+            </div>
+        </section>
+
+        <!-- Lower Grid: Somatotype & Additional Stats -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+
+            <!-- Section 3: Somatotype -->
+            <section class="lg:col-span-1 bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                <h2 class="text-xl font-bold text-slate-900 mb-2">Evolución del Somatotipo</h2>
+                <p class="text-sm text-slate-500 mb-6">
+                    Muestra el cambio en la forma corporal (Endomorfia: Adiposidad, Mesomorfia: Robustez, Ectomorfia:
+                    Linealidad). Se compara el perfil inicial frente al actual.
+                </p>
+
+                <div class="radar-container">
+                    <canvas id="somatotypeChart"></canvas>
+                </div>
+
+                <div class="mt-6 p-4 bg-slate-50 rounded-xl text-sm text-slate-700 border border-slate-100">
+                    <strong>Análisis:</strong> Transición evidente hacia un perfil más <em>Mesomorfo</em> (mayor
+                    robustez músculo-esquelética) y menor <em>Ectomorfia</em> (menor linealidad), perfil óptimo para la
+                    posición de Back en Rugby.
+                </div>
+            </section>
+
+            <!-- Section 4: Data Table -->
+            <section class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col">
+                <h2 class="text-xl font-bold text-slate-900 mb-2">Registro Histórico Detallado</h2>
+                <p class="text-sm text-slate-500 mb-4">
+                    Explora el registro exacto de cada evaluación cineantropométrica realizada entre 2021 y 2026.
+                </p>
+
+                <div class="overflow-x-auto table-scroll flex-1 border border-slate-200 rounded-xl">
+                    <table class="min-w-full text-left border-collapse whitespace-nowrap">
+                        <thead class="bg-slate-50 sticky top-0 z-10">
+                            <tr class="text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                                <th class="p-3 font-semibold">Fecha</th>
+                                <th class="p-3 font-semibold text-right">Peso (kg)</th>
+                                <th class="p-3 font-semibold text-right text-emerald-600">Muscular %</th>
+                                <th class="p-3 font-semibold text-right text-amber-600">Adiposa %</th>
+                                <th class="p-3 font-semibold text-right text-purple-600">Sum. 6 (mm)</th>
+                                <th class="p-3 font-semibold text-right">IMC</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-body" class="text-sm divide-y divide-slate-100">
+                            <!-- Table rows injected via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+    </div>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // 1. Data Storage: Parse CSV data (simulated from user prompt)
+        const csvData = `Fecha,Peso (kg),Talla (cm),Masa Muscular (kg),Masa Adiposa (kg),Masa Muscular (%),Masa Adiposa (%),Sumatoria 6 (mm),IMC,Endomorfia,Mesomorfia,Ectomorfia
+2021-08-24,78.1,185.0,39.75,15.24,50.89,19.52,40.2,22.82,1.7,4.5,3.1
+2021-10-05,79.8,185.0,41.18,15.20,51.59,19.05,39.9,23.32,1.7,4.5,3.1
+2021-11-23,81.1,185.0,42.20,15.80,52.02,19.48,43.0,23.70,1.7,4.5,3.1
+2022-08-31,82.9,185.4,42.85,15.06,51.69,18.16,43.0,24.12,1.8,7.8,2.3
+2022-10-01,84.6,185.4,44.97,14.02,53.15,16.57,36.0,24.61,1.8,7.8,2.3
+2022-11-16,84.9,185.4,44.96,14.23,52.96,16.76,37.0,24.70,1.8,7.8,2.3
+2023-03-01,84.8,185.4,41.92,16.81,49.44,19.82,49.0,24.67,1.8,7.8,2.3
+2023-04-26,86.3,185.4,44.93,14.69,52.06,17.02,37.0,25.11,1.8,7.8,2.3
+2023-10-18,84.8,185.4,43.85,14.45,51.71,17.03,35.5,24.67,1.8,7.8,2.3
+2023-12-15,84.2,185.4,44.84,13.40,53.25,15.92,31.5,24.49,1.8,7.8,2.3
+2025-11-18,83.3,184.6,45.78,14.70,55.00,18.00,34.0,24.40,1.16,5.08,2.37
+2026-02-02,85.1,184.6,46.74,15.47,54.92,18.18,39.0,25.00,1.16,5.08,2.15
+2026-03-19,86.4,184.6,48.19,14.61,55.78,16.91,33.0,25.35,1.28,5.43,1.99`;
+
+        const parseCSV = (csv) => {
+            const lines = csv.trim().split('\n');
+            const headers = lines[0].split(',');
+            return lines.slice(1).map(line => {
+                const values = line.split(',');
+                let obj = {};
+                headers.forEach((header, i) => {
+                    const val = values[i];
+                    obj[header] = isNaN(val) || val === '' ? val : parseFloat(val);
+                });
+                // Format date for better display
+                const dateParts = obj['Fecha'].split('-');
+                obj['DisplayDate'] = `${dateParts[1]}/${dateParts[0].substring(2)}`; // MM/YY
+                return obj;
+            });
+        };
+
+        const reports = parseCSV(csvData);
+        const first = reports[0];
+        const last = reports[reports.length - 1];
+
+        // 2. State Management
+        let currentChartMode = 'percent'; // 'percent' or 'kg'
+        let evolutionChartInstance = null;
+        let radarChartInstance = null;
+
+        // Configuration formats
+        const colors = {
+            muscle: { border: '#10b981', bg: 'rgba(16, 185, 129, 0.15)' },
+            fat: { border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.15)' },
+            weight: { border: '#64748b', bg: 'rgba(100, 116, 139, 0.1)' },
+            radarOld: { border: '#94a3b8', bg: 'rgba(148, 163, 184, 0.2)' },
+            radarNew: { border: '#4f46e5', bg: 'rgba(79, 70, 229, 0.3)' }
+        };
+
+        // 3. UI Generation Functions
+
+        // Generate KPIs
+        const renderKPIs = () => {
+            const container = document.getElementById('kpi-container');
+
+            const kpiData = [
+                { title: "Peso Corporal", unit: "kg", init: first['Peso (kg)'], curr: last['Peso (kg)'], inverse: false, icon: "⚖️" },
+                { title: "Masa Muscular", unit: "%", init: first['Masa Muscular (%)'], curr: last['Masa Muscular (%)'], inverse: false, icon: "💪" },
+                { title: "Masa Adiposa", unit: "%", init: first['Masa Adiposa (%)'], curr: last['Masa Adiposa (%)'], inverse: true, icon: "📉" },
+                { title: "Sumatoria 6 Pliegues", unit: "mm", init: first['Sumatoria 6 (mm)'], curr: last['Sumatoria 6 (mm)'], inverse: true, icon: "📏" }
+            ];
+
+            container.innerHTML = kpiData.map(kpi => {
+                const diff = (kpi.curr - kpi.init).toFixed(1);
+                const isPositiveTrend = kpi.inverse ? diff < 0 : diff > 0;
+                const isNeutral = diff == 0;
+
+                let trendColor = "text-slate-500 bg-slate-100";
+                if (!isNeutral) {
+                    trendColor = isPositiveTrend ? "text-emerald-700 bg-emerald-100" : "text-amber-700 bg-amber-100";
+                }
+
+                const sign = diff > 0 ? '+' : '';
+
+                return `
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex justify-between items-start mb-2">
+                        <div class="text-2xl">${kpi.icon}</div>
+                        <span class="text-xs font-bold px-2 py-1 rounded-full ${trendColor}">
+                            ${sign}${diff} ${kpi.unit}
+                        </span>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 text-xs font-bold uppercase tracking-wider mb-1">${kpi.title}</p>
+                        <div class="flex items-baseline gap-1">
+                            <h4 class="text-3xl font-black text-slate-900">${kpi.curr}</h4>
+                            <span class="text-slate-400 text-sm font-medium">${kpi.unit}</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-2 border-t border-slate-100 pt-2">
+                            Inicial: ${kpi.init} ${kpi.unit}
+                        </p>
+                    </div>
+                </div>`;
+            }).join('');
+        };
+
+        // Render Data Table
+        const renderTable = () => {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = reports.map(r => `
+                <tr class="hover:bg-slate-50 transition-colors group">
+                    <td class="p-3 border-b border-slate-100 font-medium text-slate-700">${r['Fecha']}</td>
+                    <td class="p-3 border-b border-slate-100 text-right">${r['Peso (kg)'].toFixed(1)}</td>
+                    <td class="p-3 border-b border-slate-100 text-right font-bold text-emerald-600 bg-emerald-50/30 group-hover:bg-emerald-50">${r['Masa Muscular (%)'].toFixed(1)}%</td>
+                    <td class="p-3 border-b border-slate-100 text-right font-bold text-amber-600 bg-amber-50/30 group-hover:bg-amber-50">${r['Masa Adiposa (%)'].toFixed(1)}%</td>
+                    <td class="p-3 border-b border-slate-100 text-right text-purple-600 font-medium">${r['Sumatoria 6 (mm)'].toFixed(1)}</td>
+                    <td class="p-3 border-b border-slate-100 text-right text-slate-500">${r['IMC'].toFixed(1)}</td>
+                </tr>
+            `).join('');
+        };
+
+        // 4. Chart.js Implementations
+
+        // Setup Main Chart
+        const initEvolutionChart = () => {
+            const ctx = document.getElementById('evolutionChart').getContext('2d');
+
+            // Common config
+            const config = {
+                type: 'line',
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // CRITICAL for respecting chart-container dimensions
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Inter' } } },
+                        tooltip: { backgroundColor: 'rgba(15, 23, 42, 0.9)', titleFont: { family: 'Inter', size: 13 }, bodyFont: { family: 'Inter', size: 13 }, padding: 12, cornerRadius: 8 }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { family: 'Inter' } } },
+                        y: {
+                            grid: { borderDash: [4, 4], color: '#e2e8f0' },
+                            ticks: { font: { family: 'Inter' } }
+                        }
+                    }
+                }
+            };
+
+            evolutionChartInstance = new Chart(ctx, config);
+            updateEvolutionChart(); // initial data load
+        };
+
+        const updateEvolutionChart = () => {
+            const labels = reports.map(r => r.DisplayDate);
+
+            let datasets = [];
+
+            if (currentChartMode === 'percent') {
+                datasets = [
+                    {
+                        label: 'Masa Muscular (%)',
+                        data: reports.map(r => r['Masa Muscular (%)']),
+                        borderColor: colors.muscle.border,
+                        backgroundColor: colors.muscle.bg,
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 3
+                    },
+                    {
+                        label: 'Masa Adiposa (%)',
+                        data: reports.map(r => r['Masa Adiposa (%)']),
+                        borderColor: colors.fat.border,
+                        backgroundColor: colors.fat.bg,
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 3
+                    }
+                ];
+                // Adjust Y axis for percentages to show variation clearly
+                const minMuscle = Math.min(...reports.map(r => r['Masa Muscular (%)'])) - 2;
+                const maxMuscle = Math.max(...reports.map(r => r['Masa Muscular (%)'])) + 2;
+                evolutionChartInstance.options.scales.y.suggestedMin = 10;
+                evolutionChartInstance.options.scales.y.suggestedMax = 60;
+            } else {
+                datasets = [
+                    {
+                        label: 'Peso Total (kg)',
+                        data: reports.map(r => r['Peso (kg)']),
+                        borderColor: colors.weight.border,
+                        backgroundColor: colors.weight.border,
+                        borderDash: [5, 5],
+                        fill: false,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 0
+                    },
+                    {
+                        label: 'Masa Muscular (kg)',
+                        data: reports.map(r => r['Masa Muscular (kg)']),
+                        borderColor: colors.muscle.border,
+                        backgroundColor: colors.muscle.bg,
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 3
+                    },
+                    {
+                        label: 'Masa Adiposa (kg)',
+                        data: reports.map(r => r['Masa Adiposa (kg)']),
+                        borderColor: colors.fat.border,
+                        backgroundColor: colors.fat.bg,
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 3
+                    }
+                ];
+                evolutionChartInstance.options.scales.y.suggestedMin = 10;
+                evolutionChartInstance.options.scales.y.suggestedMax = 90;
+            }
+
+            evolutionChartInstance.data = { labels, datasets };
+            evolutionChartInstance.update();
+        };
+
+        // Setup Radar Chart (Somatotype)
+        const initRadarChart = () => {
+            const ctx = document.getElementById('somatotypeChart').getContext('2d');
+
+            radarChartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Endomorfia (Adiposidad)', 'Mesomorfia (Robustez)', 'Ectomorfia (Linealidad)'],
+                    datasets: [
+                        {
+                            label: `Inicio (${first.DisplayDate})`,
+                            data: [first.Endomorfia, first.Mesomorfia, first.Ectomorfia],
+                            backgroundColor: colors.radarOld.bg,
+                            borderColor: colors.radarOld.border,
+                            pointBackgroundColor: colors.radarOld.border,
+                            borderWidth: 2,
+                            borderDash: [4, 4]
+                        },
+                        {
+                            label: `Actual (${last.DisplayDate})`,
+                            data: [last.Endomorfia, last.Mesomorfia, last.Ectomorfia],
+                            backgroundColor: colors.radarNew.bg,
+                            borderColor: colors.radarNew.border,
+                            pointBackgroundColor: colors.radarNew.border,
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // CRITICAL
+                    plugins: {
+                        legend: { position: 'bottom', labels: { font: { family: 'Inter' } } },
+                        tooltip: { backgroundColor: 'rgba(15, 23, 42, 0.9)', titleFont: { family: 'Inter' }, bodyFont: { family: 'Inter' } }
+                    },
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(0, 0, 0, 0.1)' },
+                            grid: { color: 'rgba(0, 0, 0, 0.05)' },
+                            pointLabels: { font: { family: 'Inter', size: 12, weight: '500' }, color: '#475569' },
+                            suggestedMin: 0,
+                            suggestedMax: 8
+                        }
+                    }
+                }
+            });
+        };
+
+        // 5. Interaction Handling & Initialization
+        const setupInteractions = () => {
+            const btnPercent = document.getElementById('btn-percent');
+            const btnKg = document.getElementById('btn-kg');
+
+            const activeClasses = ['bg-white', 'text-indigo-600', 'shadow-sm', 'ring-1', 'ring-slate-900/5'];
+            const inactiveClasses = ['text-slate-500', 'hover:text-slate-700', 'bg-transparent'];
+
+            const setMode = (mode) => {
+                currentChartMode = mode;
+                if (mode === 'percent') {
+                    btnPercent.classList.remove(...inactiveClasses);
+                    btnPercent.classList.add(...activeClasses);
+                    btnKg.classList.remove(...activeClasses);
+                    btnKg.classList.add(...inactiveClasses);
+                } else {
+                    btnKg.classList.remove(...inactiveClasses);
+                    btnKg.classList.add(...activeClasses);
+                    btnPercent.classList.remove(...activeClasses);
+                    btnPercent.classList.add(...inactiveClasses);
+                }
+                updateEvolutionChart();
+            };
+
+            btnPercent.addEventListener('click', () => setMode('percent'));
+            btnKg.addEventListener('click', () => setMode('kg'));
+        };
+
+        // Initialize App on DOMContentLoaded
+        document.addEventListener('DOMContentLoaded', () => {
+            renderKPIs();
+            renderTable();
+            initEvolutionChart();
+            initRadarChart();
+            setupInteractions();
+        });
+
+    </script>
+</body>
+
+</html>
